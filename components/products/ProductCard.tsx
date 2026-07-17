@@ -16,7 +16,7 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* Image */}
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-square overflow-hidden bg-gray-50"
+        className="relative block aspect-square overflow-hidden bg-white"
       >
         {product.primary_image_url ? (
           <Image
@@ -24,7 +24,7 @@ export function ProductCard({ product }: ProductCardProps) {
             alt={product.name}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-110"
+            className="object-contain p-3 transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
