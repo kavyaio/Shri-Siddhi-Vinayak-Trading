@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -20,7 +19,7 @@ import {
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { uploadImage } from '@/lib/supabase/storage';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage, toSlug } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -65,11 +64,27 @@ interface ExtractedProduct {
   selected: boolean;
 }
 
+interface GeminiSpec {
+  key?: string;
+  value?: string;
+}
+
+interface GeminiProduct {
+  name?: string;
+  sku?: string;
+  description?: string;
+  category_slug_match?: string;
+  specifications?: GeminiSpec[];
+}
+
+interface GeminiResponse {
+  products?: GeminiProduct[];
+}
+
 
 // Auto-cropping removed as requested. Manual photo uploads will be used.
 
 export default function BulkImportPage() {
-  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Auth & DB Data
@@ -205,9 +220,9 @@ export default function BulkImportPage() {
       setBrandDialogOpen(false);
       setNewBrandName('');
       setNewBrandDesc('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Create brand error:', err);
-      toast.error(err.message || 'Failed to create brand');
+      toast.error(getErrorMessage(err, 'Failed to create brand'));
     } finally {
       setCreatingBrand(false);
     }
@@ -242,9 +257,9 @@ export default function BulkImportPage() {
       setCategoryDialogOpen(false);
       setNewCategoryName('');
       setNewCategoryDesc('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Create category error:', err);
-      toast.error(err.message || 'Failed to create category');
+      toast.error(getErrorMessage(err, 'Failed to create category'));
     } finally {
       setCreatingCategory(false);
     }
@@ -340,7 +355,7 @@ export default function BulkImportPage() {
       } else {
         toast.error('No image found in clipboard. Please copy an image first.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Paste from clipboard error:', err);
       toast.error('Failed to read clipboard. Please ensure clipboard access is granted.');
     }
@@ -425,11 +440,6 @@ export default function BulkImportPage() {
       for (let i = 0; i < files.length; i++) {
         const fileObj = files[i];
         setAnalysisStep(`Processing file ${i + 1} of ${files.length}: "${fileObj.file.name}"...`);
-
-        // Categories helper string to inject in prompt
-        const categoriesList = categories
-          .map((c) => `- ${c.slug}: ${c.name} (${c.description || 'No description'})`)
-          .join('\n');
 
         const selectedBrand = brands.find((b) => b.id === selectedBrandId);
         const brandName = selectedBrand && selectedBrand.id !== 'none' && selectedBrand.id !== '' ? selectedBrand.name : '';
@@ -528,18 +538,23 @@ Return the data matching the schema requested.`;
           throw new Error('Gemini API returned an empty response');
         }
 
-        const parsed = JSON.parse(textContent);
+        const parsed = JSON.parse(textContent) as GeminiResponse;
         if (parsed.products && Array.isArray(parsed.products)) {
           const fileProducts: ExtractedProduct[] = [];
 
-          parsed.products.forEach((prod: any, index: number) => {
+          parsed.products.forEach((prod, index: number) => {
             fileProducts.push({
               id: `${i}-${index}-${Date.now()}`,
               name: prod.name || '',
               sku: prod.sku || '',
               description: (prod.description || '').replace(/\\n/g, '\n'),
               category_slug_match: prod.category_slug_match || '',
-              specifications: prod.specifications || [],
+              specifications: Array.isArray(prod.specifications)
+                ? prod.specifications.map((spec) => ({
+                    key: spec.key || '',
+                    value: spec.value || '',
+                  }))
+                : [],
               images: [],
               status: 'pending',
               selected: true
@@ -552,9 +567,9 @@ Return the data matching the schema requested.`;
 
       setExtractedProducts(results);
       toast.success(`AI successfully extracted ${results.length} products!`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('AI analysis error:', err);
-      toast.error(`Analysis failed: ${err.message}`);
+      toast.error(`Analysis failed: ${getErrorMessage(err, 'Unknown error')}`);
     } finally {
       setIsAnalyzing(false);
       setAnalysisStep('');
@@ -562,7 +577,11 @@ Return the data matching the schema requested.`;
   };
 
   // Individual Row Actions
-  const handleUpdateProduct = (id: string, field: keyof ExtractedProduct, val: any) => {
+  const handleUpdateProduct = <K extends keyof ExtractedProduct>(
+    id: string,
+    field: K,
+    val: ExtractedProduct[K]
+  ) => {
     setExtractedProducts((prev) =>
       prev.map((p) => (p.id === id ? { ...p, [field]: val } : p))
     );
@@ -613,9 +632,9 @@ Return the data matching the schema requested.`;
       );
 
       toast.success('Product image uploaded!', { id: 'image-upload' });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Row image upload error:', err);
-      toast.error(`Image upload failed: ${err.message}`, { id: 'image-upload' });
+      toast.error(`Image upload failed: ${getErrorMessage(err, 'Unknown error')}`, { id: 'image-upload' });
     }
   };
 
@@ -644,7 +663,7 @@ Return the data matching the schema requested.`;
         }
       }
       toast.error('No image found in clipboard. Please copy an image first.');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Clipboard paste failed:', err);
       toast.error('Failed to read clipboard. Please ensure clipboard access is granted.');
     }
@@ -744,11 +763,13 @@ Return the data matching the schema requested.`;
         setExtractedProducts((prev) =>
           prev.map((p) => (p.id === prod.id ? { ...p, status: 'saved' } : p))
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error(`Error saving product "${prod.name}":`, err);
         setExtractedProducts((prev) =>
           prev.map((p) =>
-            p.id === prod.id ? { ...p, status: 'error', errorMessage: err.message || 'Failed to insert' } : p
+            p.id === prod.id
+              ? { ...p, status: 'error', errorMessage: getErrorMessage(err, 'Failed to insert') }
+              : p
           )
         );
       }
@@ -791,9 +812,9 @@ Return the data matching the schema requested.`;
       setImportedProductIds([]);
       setHasImported(false);
       toast.success('Import undone! Products removed and restored to list.', { id: 'undo-import' });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Undo import error:', err);
-      toast.error(`Undo failed: ${err.message}`, { id: 'undo-import' });
+      toast.error(`Undo failed: ${getErrorMessage(err, 'Unknown error')}`, { id: 'undo-import' });
     }
   };
 

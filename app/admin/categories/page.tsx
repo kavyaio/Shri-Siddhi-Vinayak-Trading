@@ -20,18 +20,29 @@ export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchCategories = async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('categories')
-      .select('*')
-      .order('display_order', { ascending: true });
-    setCategories((data || []) as Category[]);
-    setLoading(false);
-  };
-
   useEffect(() => {
-    fetchCategories();
+    let active = true;
+
+    const loadCategories = async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('categories')
+        .select('*')
+        .order('display_order', { ascending: true });
+
+      if (!active) {
+        return;
+      }
+
+      setCategories((data || []) as Category[]);
+      setLoading(false);
+    };
+
+    void loadCategories();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const deleteCategory = async (id: string) => {
@@ -42,7 +53,7 @@ export default function AdminCategoriesPage() {
       toast.error('Failed to delete category');
     } else {
       toast.success('Category deleted');
-      fetchCategories();
+      setCategories((prev) => prev.filter((category) => category.id !== id));
     }
   };
 

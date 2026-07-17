@@ -74,6 +74,8 @@ export interface Brand {
   created_at?: string;
 }
 
+type BrandRecord = Partial<Brand> & Pick<Brand, 'id' | 'name' | 'slug'>;
+
 export const LOCAL_BRANDS: Brand[] = [
   {
     id: '702f8471-1c63-41bd-b651-d5e859320d1f',
@@ -122,7 +124,7 @@ export const LOCAL_BRANDS: Brand[] = [
   }
 ];
 
-export function getMergedBrands(dbBrands: any[]): Brand[] {
+export function getMergedBrands(dbBrands: BrandRecord[]): Brand[] {
   const merged: Brand[] = [];
   
   LOCAL_BRANDS.forEach(localBrand => {
@@ -167,6 +169,8 @@ export interface Category {
   created_at?: string;
   parent?: Category | null;
 }
+
+type CategoryRecord = Partial<Category> & Pick<Category, 'id' | 'name' | 'slug'>;
 
 export const LOCAL_CATEGORIES: Category[] = [
   {
@@ -261,7 +265,7 @@ export const LOCAL_CATEGORIES: Category[] = [
   }
 ];
 
-export function getMergedCategories(dbCategories: any[]): Category[] {
+export function getMergedCategories(dbCategories: CategoryRecord[]): Category[] {
   const merged: Category[] = [];
   
   LOCAL_CATEGORIES.forEach(localCat => {

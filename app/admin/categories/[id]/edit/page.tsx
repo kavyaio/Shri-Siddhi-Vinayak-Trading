@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/select';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { createClient } from '@/lib/supabase/client';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage, toSlug } from '@/lib/utils';
 import type { Category } from '@/types';
 
 const categorySchema = z.object({
@@ -55,6 +55,7 @@ export default function EditCategoryPage() {
     resolver: zodResolver(categorySchema),
     defaultValues: { display_order: 0, parent_id: null },
   });
+  const parentId = watch('parent_id');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -118,9 +119,9 @@ export default function EditCategoryPage() {
       if (error) throw error;
       toast.success('Category updated successfully!');
       router.push('/admin/categories');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Update category error:', err);
-      let message = err?.message || 'Failed to update category';
+      let message = getErrorMessage(err, 'Failed to update category');
       if (message.includes('categories_slug_key')) {
         message = 'A category with this name or slug already exists. Please choose a different name or modify the slug.';
       }
@@ -176,12 +177,12 @@ export default function EditCategoryPage() {
         <div className="space-y-2">
           <Label>Parent Category (optional)</Label>
           <Select
-            value={watch('parent_id') || 'none'}
+            value={parentId || 'none'}
             onValueChange={(v: string | null) => setValue('parent_id', (v === 'none' || v === null) ? null : v)}
           >
             <SelectTrigger>
               <SelectValue placeholder="No parent (top-level)">
-                {watch('parent_id') ? parentCategories.find(c => c.id === watch('parent_id'))?.name : undefined}
+                {parentId ? parentCategories.find(c => c.id === parentId)?.name : undefined}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>

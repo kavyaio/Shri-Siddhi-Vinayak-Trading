@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/select';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { createClient } from '@/lib/supabase/client';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage } from '@/lib/utils';
 import type { Brand, Category, Product } from '@/types';
 
 const productSchema = z.object({
@@ -65,6 +65,8 @@ export default function EditProductPage() {
 
   const isFeatured = watch('is_featured');
   const isAvailable = watch('is_available');
+  const brandId = watch('brand_id');
+  const categoryId = watch('category_id');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -142,9 +144,9 @@ export default function EditProductPage() {
       if (error) throw error;
       toast.success('Product updated successfully!');
       router.push('/admin/products');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Update product error:', err);
-      let message = err?.message || 'Failed to update product';
+      let message = getErrorMessage(err, 'Failed to update product');
       if (message.includes('products_slug_key')) {
         message = 'A product with this name or slug already exists. Please choose a different name or modify the slug.';
       }
@@ -213,12 +215,12 @@ export default function EditProductPage() {
           <div className="space-y-2">
             <Label>Brand</Label>
             <Select
-              value={watch('brand_id') || 'none'}
+              value={brandId || 'none'}
               onValueChange={(v: string | null) => setValue('brand_id', (v === 'none' || v === null) ? '' : v)}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select brand">
-                  {watch('brand_id') ? brands.find(b => b.id === watch('brand_id'))?.name : undefined}
+                  {brandId ? brands.find((brand) => brand.id === brandId)?.name : undefined}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -233,12 +235,12 @@ export default function EditProductPage() {
           <div className="space-y-2">
             <Label>Category</Label>
             <Select
-              value={watch('category_id') || 'none'}
+              value={categoryId || 'none'}
               onValueChange={(v: string | null) => setValue('category_id', (v === 'none' || v === null) ? '' : v)}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select category">
-                  {watch('category_id') ? categories.find(c => c.id === watch('category_id'))?.name : undefined}
+                  {categoryId ? categories.find((category) => category.id === categoryId)?.name : undefined}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>

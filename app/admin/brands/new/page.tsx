@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { createClient } from '@/lib/supabase/client';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage, toSlug } from '@/lib/utils';
 
 const brandSchema = z.object({
   name: z.string().min(1, 'Brand name is required'),
@@ -67,9 +67,9 @@ export default function NewBrandPage() {
       if (error) throw error;
       toast.success('Brand created successfully!');
       router.push('/admin/brands');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Create brand error:', err);
-      let message = err?.message || 'Failed to create brand';
+      let message = getErrorMessage(err, 'Failed to create brand');
       if (message.includes('brands_slug_key')) {
         message = 'A brand with this name or slug already exists. Please choose a different name or modify the slug.';
       }

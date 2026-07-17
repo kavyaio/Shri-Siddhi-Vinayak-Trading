@@ -36,6 +36,7 @@ export function ProductFilter({
   const updateFilter = useCallback(
     (key: string, value: string | null) => {
       const params = new URLSearchParams(searchParams.toString());
+      params.delete('page');
       if (value && value !== 'all') {
         params.set(key, value);
       } else {

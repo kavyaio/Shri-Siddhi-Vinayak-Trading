@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { createClient } from '@/lib/supabase/client';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage, toSlug } from '@/lib/utils';
 import type { Brand } from '@/types';
 
 const brandSchema = z.object({
@@ -108,9 +108,9 @@ export default function EditBrandPage() {
       if (error) throw error;
       toast.success('Brand updated successfully!');
       router.push('/admin/brands');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Update brand error:', err);
-      let message = err?.message || 'Failed to update brand';
+      let message = getErrorMessage(err, 'Failed to update brand');
       if (message.includes('brands_slug_key')) {
         message = 'A brand with this name or slug already exists. Please choose a different name or modify the slug.';
       }

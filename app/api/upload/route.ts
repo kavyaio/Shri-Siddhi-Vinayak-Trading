@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { v2 as cloudinary } from 'cloudinary';
+import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 import { createClient } from '@/lib/supabase/server';
+import { getErrorMessage } from '@/lib/utils';
 
 // Configure Cloudinary using server-side environment variables
 const isCloudinaryConfigured = !!(
@@ -17,6 +18,9 @@ if (isCloudinaryConfigured) {
     secure: true,
   });
 }
+
+type UploadResponse = Pick<UploadApiResponse, 'secure_url' | 'public_id'>;
+type StorageErrorLike = Error & { status?: number };
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +39,7 @@ export async function POST(req: NextRequest) {
 
     if (isCloudinaryConfigured) {
       // Upload to Cloudinary using upload_stream
-      const uploadResult = await new Promise<any>((resolve, reject) => {
+      const uploadResult = await new Promise<UploadResponse>((resolve, reject) => {
         cloudinary.uploader.upload_stream(
           {
             folder: folder,
@@ -61,7 +65,7 @@ export async function POST(req: NextRequest) {
       const filePath = folder ? `${folder}/${cleanFileName}` : cleanFileName;
 
       // Try uploading to Supabase
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from(bucket)
         .upload(filePath, buffer, {
           contentType: file.type,
@@ -70,7 +74,8 @@ export async function POST(req: NextRequest) {
 
       if (error) {
         // If bucket doesn't exist, try to create it and retry upload
-        if (error.message.includes('Bucket not found') || (error as any).status === 404) {
+        const storageError = error as StorageErrorLike;
+        if (error.message.includes('Bucket not found') || storageError.status === 404) {
           const { error: createBucketErr } = await supabase.storage.createBucket(bucket, {
             public: true,
           });
@@ -78,7 +83,7 @@ export async function POST(req: NextRequest) {
             throw new Error(`Bucket "${bucket}" not found and auto-creation failed: ${createBucketErr.message}`);
           }
           // Retry upload
-          const { data: retryData, error: retryError } = await supabase.storage
+          const { error: retryError } = await supabase.storage
             .from(bucket)
             .upload(filePath, buffer, {
               contentType: file.type,
@@ -100,10 +105,10 @@ export async function POST(req: NextRequest) {
         public_id: filePath,
       });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Upload error:', error);
     return NextResponse.json(
-      { error: error.message || 'Upload failed' },
+      { error: getErrorMessage(error, 'Upload failed') },
       { status: 500 }
     );
   }
@@ -129,10 +134,10 @@ export async function DELETE(req: NextRequest) {
       const result = await cloudinary.uploader.destroy(publicId);
       return NextResponse.json({ success: true, result });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete error:', error);
     return NextResponse.json(
-      { error: error.message || 'Delete failed' },
+      { error: getErrorMessage(error, 'Delete failed') },
       { status: 500 }
     );
   }

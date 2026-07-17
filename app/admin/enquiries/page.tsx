@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
   Table,
   TableBody,
@@ -28,18 +26,29 @@ export default function AdminEnquiriesPage() {
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchEnquiries = async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('enquiries')
-      .select('*')
-      .order('created_at', { ascending: false });
-    setEnquiries((data || []) as Enquiry[]);
-    setLoading(false);
-  };
-
   useEffect(() => {
-    fetchEnquiries();
+    let active = true;
+
+    const loadEnquiries = async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('enquiries')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!active) {
+        return;
+      }
+
+      setEnquiries((data || []) as Enquiry[]);
+      setLoading(false);
+    };
+
+    void loadEnquiries();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const updateStatus = async (id: string, status: string) => {
@@ -53,7 +62,11 @@ export default function AdminEnquiriesPage() {
       toast.error('Failed to update status');
     } else {
       toast.success('Status updated');
-      fetchEnquiries();
+      setEnquiries((prev) =>
+        prev.map((enquiry) =>
+          enquiry.id === id ? { ...enquiry, status: status as Enquiry['status'] } : enquiry
+        )
+      );
     }
   };
 

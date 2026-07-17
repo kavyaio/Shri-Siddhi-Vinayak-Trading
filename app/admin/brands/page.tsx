@@ -21,18 +21,29 @@ export default function AdminBrandsPage() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchBrands = async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('brands')
-      .select('*')
-      .order('display_order', { ascending: true });
-    setBrands((data || []) as Brand[]);
-    setLoading(false);
-  };
-
   useEffect(() => {
-    fetchBrands();
+    let active = true;
+
+    const loadBrands = async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('brands')
+        .select('*')
+        .order('display_order', { ascending: true });
+
+      if (!active) {
+        return;
+      }
+
+      setBrands((data || []) as Brand[]);
+      setLoading(false);
+    };
+
+    void loadBrands();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const deleteBrand = async (id: string) => {
@@ -43,7 +54,7 @@ export default function AdminBrandsPage() {
       toast.error('Failed to delete brand');
     } else {
       toast.success('Brand deleted');
-      fetchBrands();
+      setBrands((prev) => prev.filter((brand) => brand.id !== id));
     }
   };
 

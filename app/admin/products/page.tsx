@@ -23,6 +23,35 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
+  useEffect(() => {
+    let active = true;
+
+    const loadProducts = async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('products')
+        .select(`
+          *,
+          brand:brands(id, name, slug, logo_url),
+          category:categories(id, name, slug)
+        `)
+        .order('created_at', { ascending: false });
+
+      if (!active) {
+        return;
+      }
+
+      setProducts((data || []) as ProductWithRelations[]);
+      setLoading(false);
+    };
+
+    void loadProducts();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filteredProducts = products.filter((product) => {
     const searchLower = searchQuery.toLowerCase();
     return (
@@ -33,24 +62,6 @@ export default function AdminProductsPage() {
     );
   });
 
-  const fetchProducts = async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('products')
-      .select(`
-        *,
-        brand:brands(id, name, slug, logo_url),
-        category:categories(id, name, slug)
-      `)
-      .order('created_at', { ascending: false });
-    setProducts((data || []) as ProductWithRelations[]);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchProducts();
-  }, []);
-
   const deleteProduct = async (id: string) => {
     if (!confirm('Are you sure you want to delete this product?')) return;
     const supabase = createClient();
@@ -59,7 +70,7 @@ export default function AdminProductsPage() {
       toast.error('Failed to delete product');
     } else {
       toast.success('Product deleted');
-      fetchProducts();
+      setProducts((prev) => prev.filter((product) => product.id !== id));
     }
   };
 

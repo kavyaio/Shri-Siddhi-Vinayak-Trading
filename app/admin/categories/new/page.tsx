@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/select';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { createClient } from '@/lib/supabase/client';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage, toSlug } from '@/lib/utils';
 import type { Category } from '@/types';
 
 const categorySchema = z.object({
@@ -88,9 +88,9 @@ export default function NewCategoryPage() {
       if (error) throw error;
       toast.success('Category created successfully!');
       router.push('/admin/categories');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Create category error:', err);
-      let message = err?.message || 'Failed to create category';
+      let message = getErrorMessage(err, 'Failed to create category');
       if (message.includes('categories_slug_key')) {
         message = 'A category with this name or slug already exists. Please choose a different name or modify the slug.';
       }

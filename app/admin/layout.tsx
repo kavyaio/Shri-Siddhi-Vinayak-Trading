@@ -21,13 +21,17 @@ export default function AdminLayout({
 
   useEffect(() => {
     if (isLoginPage) {
-      setLoading(false);
       return;
     }
+
+    let active = true;
 
     const checkAuth = async () => {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
+      if (!active) {
+        return;
+      }
       if (!user) {
         router.push('/admin/login');
       } else {
@@ -35,7 +39,11 @@ export default function AdminLayout({
       }
     };
 
-    checkAuth();
+    void checkAuth();
+
+    return () => {
+      active = false;
+    };
   }, [router, isLoginPage]);
 
   if (isLoginPage) {

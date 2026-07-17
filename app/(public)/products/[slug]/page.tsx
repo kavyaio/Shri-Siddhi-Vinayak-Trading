@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, MessageCircle, Phone, Share2 } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Phone } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -54,10 +54,11 @@ export default async function ProductDetailPage({ params }: Props) {
   const specs: Record<string, string> = {};
   if (rawSpecs) {
     if (Array.isArray(rawSpecs)) {
-      rawSpecs.forEach((s: any) => {
+      rawSpecs.forEach((s: unknown) => {
         if (s && typeof s === 'object') {
-          const key = s.key || s.name || '';
-          const value = s.value || s.val || '';
+          const spec = s as Record<string, unknown>;
+          const key = spec.key ?? spec.name ?? '';
+          const value = spec.value ?? spec.val ?? '';
           if (key.toString().trim()) {
             specs[key.toString().trim()] = String(value).trim();
           }

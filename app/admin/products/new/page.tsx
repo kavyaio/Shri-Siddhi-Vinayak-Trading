@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/select';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { createClient } from '@/lib/supabase/client';
-import { toSlug } from '@/lib/utils';
+import { getErrorMessage, toSlug } from '@/lib/utils';
 import type { Brand, Category } from '@/types';
 
 const productSchema = z.object({
@@ -128,9 +128,9 @@ export default function NewProductPage() {
       if (error) throw error;
       toast.success('Product created successfully!');
       router.push('/admin/products');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Create product error:', err);
-      let message = err?.message || 'Failed to create product';
+      let message = getErrorMessage(err, 'Failed to create product');
       if (message.includes('products_slug_key')) {
         message = 'A product with this name or slug already exists. Please choose a different name or modify the slug.';
       }

@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useState, useRef } from 'react';
+import { useCallback, useMemo, useState, useRef } from 'react';
 import Image from 'next/image';
 import { Upload, X, Loader2, Clipboard } from 'lucide-react';
 import { uploadImage, type StorageBucket } from '@/lib/supabase/storage';
-import { cn } from '@/lib/utils';
+import { cn, getErrorMessage } from '@/lib/utils';
 import { toast } from 'sonner';
 
 interface ImageUploadProps {
@@ -28,7 +28,7 @@ export function ImageUpload({
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const urls = Array.isArray(value) ? value : value ? [value] : [];
+  const urls = useMemo(() => (Array.isArray(value) ? value : value ? [value] : []), [value]);
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
@@ -133,9 +133,9 @@ export function ImageUpload({
         } else {
           toast.error('No image found in clipboard. Please copy an image first.', { id: 'image-paste' });
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Clipboard paste failed:', err);
-        toast.error('Failed to read clipboard. Please ensure clipboard access is granted.', { id: 'image-paste' });
+        toast.error(getErrorMessage(err, 'Failed to read clipboard. Please ensure clipboard access is granted.'), { id: 'image-paste' });
       }
     },
     [uploadFiles, uploading]
