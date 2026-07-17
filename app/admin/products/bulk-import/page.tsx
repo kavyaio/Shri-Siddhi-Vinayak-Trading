@@ -63,80 +63,10 @@ interface ExtractedProduct {
   status: 'pending' | 'saving' | 'saved' | 'error';
   errorMessage?: string;
   selected: boolean;
-  image_box?: { ymin: number; xmin: number; ymax: number; xmax: number } | null;
 }
 
-/**
- * Crops a portion of a base64 image and pads it to a 1:1 aspect ratio with a white background.
- * Bounding box coordinates are expected as percentages (0 to 100).
- */
-const cropImageToSquare = (
-  base64Data: string,
-  mimeType: string,
-  box: { ymin: number; xmin: number; ymax: number; xmax: number }
-): Promise<Blob> => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.src = `data:${mimeType};base64,${base64Data}`;
 
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Could not get canvas context'));
-          return;
-        }
-
-        // Convert percentage coordinates to pixels
-        const x = (box.xmin / 100) * img.width;
-        const y = (box.ymin / 100) * img.height;
-        const w = ((box.xmax - box.xmin) / 100) * img.width;
-        const h = ((box.ymax - box.ymin) / 100) * img.height;
-
-        // Ensure dimensions are positive
-        if (w <= 0 || h <= 0) {
-          reject(new Error('Invalid crop dimensions'));
-          return;
-        }
-
-        // Determine size of the 1:1 canvas
-        const size = Math.max(w, h);
-        canvas.width = size;
-        canvas.height = size;
-
-        // Fill background with white
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, size, size);
-
-        // Center the cropped image in the square canvas
-        const dx = (size - w) / 2;
-        const dy = (size - h) / 2;
-
-        ctx.drawImage(img, x, y, w, h, dx, dy, w, h);
-
-        // Export as Blob
-        canvas.toBlob(
-          (blob) => {
-            if (blob) {
-              resolve(blob);
-            } else {
-              reject(new Error('Canvas toBlob failed'));
-            }
-          },
-          'image/jpeg',
-          0.9
-        );
-      } catch (err) {
-        reject(err);
-      }
-    };
-
-    img.onerror = () => {
-      reject(new Error('Failed to load image for cropping'));
-    };
-  });
-};
+// Auto-cropping removed as requested. Manual photo uploads will be used.
 
 export default function BulkImportPage() {
   const router = useRouter();
@@ -435,17 +365,6 @@ Return the data matching the schema requested.`;
                           },
                           required: ["key", "value"]
                         }
-                      },
-                      image_box: {
-                        type: "OBJECT",
-                        properties: {
-                          ymin: { type: "NUMBER" },
-                          xmin: { type: "NUMBER" },
-                          ymax: { type: "NUMBER" },
-                          xmax: { type: "NUMBER" }
-                        },
-                        required: ["ymin", "xmin", "ymax", "xmax"],
-                        description: "Normalized bounding box coordinates (0 to 100) of the illustration image for this product."
                       }
                     },
                     required: ["name", "sku", "description", "category_slug_match"]
@@ -492,33 +411,9 @@ Return the data matching the schema requested.`;
               specifications: prod.specifications || [],
               images: [],
               status: 'pending',
-              selected: true,
-              image_box: prod.image_box || null
+              selected: true
             });
           });
-
-          // Crop and upload images for these products
-          if (fileObj.type.startsWith('image/')) {
-            for (let idx = 0; idx < fileProducts.length; idx++) {
-              const prod = fileProducts[idx];
-              if (prod.image_box) {
-                try {
-                  setAnalysisStep(`Cropping image for: ${prod.name}...`);
-                  const blob = await cropImageToSquare(fileObj.base64, fileObj.type, prod.image_box);
-
-                  const fileExt = fileObj.type.split('/')[1] || 'jpg';
-                  const fileName = `cropped-${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-                  
-                  const croppedFile = new File([blob], fileName, { type: fileObj.type });
-                  const publicUrl = await uploadImage(croppedFile, 'product-images', 'bulk-import');
-
-                  prod.images = [publicUrl];
-                } catch (cropErr) {
-                  console.error(`Error auto-cropping for ${prod.name}:`, cropErr);
-                }
-              }
-            }
-          }
 
           results.push(...fileProducts);
         }
