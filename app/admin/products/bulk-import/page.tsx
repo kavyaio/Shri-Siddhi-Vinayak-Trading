@@ -407,7 +407,7 @@ export default function BulkImportPage() {
       return;
     }
     if (selectedBrandId === 'none' || selectedCategoryId === 'none') {
-      toast.toast ? toast.toast('Please select a target brand and target category before extracting') : toast.error('Please select a target brand and target category before extracting');
+      toast.error('Please select a target brand and target category before extracting');
       return;
     }
     if (files.length === 0) {
