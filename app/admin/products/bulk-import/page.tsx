@@ -80,8 +80,8 @@ export default function BulkImportPage() {
   // Configuration State
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
-  const [selectedBrandId, setSelectedBrandId] = useState<string>('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ai-detect');
+  const [selectedBrandId, setSelectedBrandId] = useState<string>('none');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('none');
   const [selectedModel, setSelectedModel] = useState<string>('gemini-2.5-flash');
 
   // New Brand Dialog State
@@ -89,6 +89,12 @@ export default function BulkImportPage() {
   const [newBrandDesc, setNewBrandDesc] = useState('');
   const [creatingBrand, setCreatingBrand] = useState(false);
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
+
+  // New Category Dialog State
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
 
   // File Upload State
   const [files, setFiles] = useState<{ file: File; base64: string; type: string }[]>([]);
@@ -132,12 +138,6 @@ export default function BulkImportPage() {
         ]);
         setBrands((brandsRes.data || []) as Brand[]);
         setCategories((categoriesRes.data || []) as Category[]);
-
-        // Pre-select Taparia if it exists
-        const taparia = brandsRes.data?.find((b: any) => b.name.toLowerCase() === 'taparia');
-        if (taparia) {
-          setSelectedBrandId(taparia.id);
-        }
       } catch (err) {
         console.error('Error fetching brands/categories:', err);
         toast.error('Failed to load database schema');
@@ -213,6 +213,43 @@ export default function BulkImportPage() {
     }
   };
 
+  // Create Category Inline
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) return;
+
+    setCreatingCategory(true);
+    try {
+      const supabase = createClient();
+      const slug = toSlug(newCategoryName.trim());
+
+      const { data, error } = await supabase
+        .from('categories')
+        .insert({
+          name: newCategoryName.trim(),
+          slug,
+          description: newCategoryDesc.trim() || null,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const createdCategory = data as Category;
+      setCategories((prev) => [...prev, createdCategory].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedCategoryId(createdCategory.id);
+      toast.success(`Category "${createdCategory.name}" created successfully!`);
+      setCategoryDialogOpen(false);
+      setNewCategoryName('');
+      setNewCategoryDesc('');
+    } catch (err: any) {
+      console.error('Create category error:', err);
+      toast.error(err.message || 'Failed to create category');
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
+
   // Drag and Drop Handlers
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -277,6 +314,10 @@ export default function BulkImportPage() {
   const startAIAnalysis = async () => {
     if (!apiKey) {
       toast.error('Please enter a Gemini API Key');
+      return;
+    }
+    if (selectedBrandId === 'none' || selectedCategoryId === 'none') {
+      toast.toast ? toast.toast('Please select a target brand and target category before extracting') : toast.error('Please select a target brand and target category before extracting');
       return;
     }
     if (files.length === 0) {
@@ -799,9 +840,13 @@ Return the data matching the schema requested.`;
                   <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
                 </div>
               ) : (
-                <Select value={selectedBrandId} onValueChange={(val) => setSelectedBrandId(val || '')}>
+                <Select value={selectedBrandId} onValueChange={(val) => setSelectedBrandId(val || 'none')}>
                   <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Select target brand" />
+                    <SelectValue placeholder="Select target brand">
+                      {selectedBrandId && selectedBrandId !== 'none' 
+                        ? (brands.find((b) => b.id === selectedBrandId)?.name || 'No brand')
+                        : 'No brand'}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">No brand</SelectItem>
@@ -817,15 +862,70 @@ Return the data matching the schema requested.`;
 
             {/* Category Override */}
             <div className="space-y-2">
-              <Label className="text-xs font-semibold">Target Category</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Target Category</Label>
+                {/* Create category trigger */}
+                <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                  <DialogTrigger render={
+                    <button className="text-[10px] text-navy font-bold hover:underline flex items-center gap-0.5">
+                      <Plus className="h-2.5 w-2.5" /> Add Category
+                    </button>
+                  } />
+                  <DialogContent className="sm:max-w-[425px]">
+                    <form onSubmit={handleCreateCategory}>
+                      <DialogHeader>
+                        <DialogTitle>Add New Category</DialogTitle>
+                        <DialogDescription>
+                          Create a category in the database (e.g. Hand Tools) before importing products.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                          <Label htmlFor="cat-name">Category Name</Label>
+                          <Input
+                            id="cat-name"
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            placeholder="e.g. Hand Tools"
+                            required
+                          />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor="cat-desc">Description</Label>
+                          <Textarea
+                            id="cat-desc"
+                            value={newCategoryDesc}
+                            onChange={(e) => setNewCategoryDesc(e.target.value)}
+                            placeholder="Brief description about the category..."
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setCategoryDialogOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button type="submit" className="bg-navy hover:bg-navy-light text-white" disabled={creatingCategory}>
+                          {creatingCategory ? 'Creating...' : 'Create Category'}
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
               {loadingDb ? (
                 <div className="h-9 border border-input rounded-md animate-pulse bg-gray-50 flex items-center px-3">
                   <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
                 </div>
               ) : (
-                <Select value={selectedCategoryId} onValueChange={(val) => handleGlobalCategoryChange(val || 'ai-detect')}>
+                <Select value={selectedCategoryId} onValueChange={(val) => handleGlobalCategoryChange(val || 'none')}>
                   <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="AI Match / Default override" />
+                    <SelectValue placeholder="Select target category">
+                      {selectedCategoryId === 'ai-detect' 
+                        ? '🤖 Match Automatically via AI' 
+                        : (selectedCategoryId && selectedCategoryId !== 'none' 
+                            ? (categories.find((c) => c.id === selectedCategoryId)?.name || 'No category')
+                            : 'No category')}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ai-detect">🤖 Match Automatically via AI</SelectItem>
