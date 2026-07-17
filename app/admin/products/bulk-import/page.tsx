@@ -310,6 +310,96 @@ export default function BulkImportPage() {
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Click to Paste Catalog Image from Clipboard
+  const handlePasteButtonClick = async () => {
+    try {
+      const clipboardItems = await navigator.clipboard.read();
+      let pastedCount = 0;
+      const newFiles: typeof files = [];
+
+      for (const item of clipboardItems) {
+        for (const type of item.types) {
+          if (type.startsWith('image/')) {
+            const blob = await item.getType(type);
+            const ext = type.split('/')[1] || 'png';
+            const file = new File(
+              [blob],
+              `pasted-catalog-${Date.now()}-${pastedCount + 1}.${ext}`,
+              { type }
+            );
+            const base64 = await fileToBase64(file);
+            newFiles.push({ file, base64, type });
+            pastedCount++;
+          }
+        }
+      }
+
+      if (newFiles.length > 0) {
+        setFiles((prev) => [...prev, ...newFiles]);
+        toast.success(`Successfully pasted ${newFiles.length} image(s) from clipboard!`);
+      } else {
+        toast.error('No image found in clipboard. Please copy an image first.');
+      }
+    } catch (err: any) {
+      console.error('Paste from clipboard error:', err);
+      toast.error('Failed to read clipboard. Please ensure clipboard access is granted.');
+    }
+  };
+
+  // Global Ctrl+V Paste Listener for Catalog Files
+  useEffect(() => {
+    const handleGlobalPaste = async (e: ClipboardEvent) => {
+      // Don't capture paste if the user is typing in an input, textarea, or contentEditable element
+      const target = e.target as HTMLElement;
+      if (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      const newFiles: typeof files = [];
+      let pastedCount = 0;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            try {
+              const base64 = await fileToBase64(file);
+              const ext = file.type.split('/')[1] || 'png';
+              const namedFile = new File(
+                [file],
+                `pasted-catalog-${Date.now()}-${pastedCount + 1}.${ext}`,
+                { type: file.type }
+              );
+              newFiles.push({ file: namedFile, base64, type: file.type });
+              pastedCount++;
+            } catch (err) {
+              console.error('Error processing pasted file:', err);
+            }
+          }
+        }
+      }
+
+      if (newFiles.length > 0) {
+        e.preventDefault();
+        setFiles((prev) => [...prev, ...newFiles]);
+        toast.success(`Pasted ${newFiles.length} image(s) from clipboard!`);
+      }
+    };
+
+    window.addEventListener('paste', handleGlobalPaste);
+    return () => {
+      window.removeEventListener('paste', handleGlobalPaste);
+    };
+  }, []);
+
   // Invoke Gemini API Client-Side
   const startAIAnalysis = async () => {
     if (!apiKey) {
@@ -973,7 +1063,19 @@ Return the data matching the schema requested.`;
               />
               <Upload className="mx-auto h-8 w-8 text-text-muted mb-2 animate-pulse" />
               <p className="text-xs font-semibold text-text-dark">Drag & Drop Catalog Pages</p>
-              <p className="text-[10px] text-text-muted mt-1">Accepts Images (JPG, PNG, WebP) and PDF</p>
+              <p className="text-[10px] text-text-muted mt-1 mb-3">Accepts Images (JPG, PNG, WebP) and PDF</p>
+              
+              <button
+                type="button"
+                onClick={async (e) => {
+                  e.stopPropagation(); // Prevent opening file chooser
+                  await handlePasteButtonClick();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-light bg-white hover:bg-gray-50 text-[11px] font-bold text-navy hover:text-navy-light transition-colors shadow-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Paste Image (Ctrl+V)</span>
+              </button>
             </div>
 
             {/* Files Table List */}
